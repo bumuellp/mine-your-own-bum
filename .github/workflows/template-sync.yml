@@ -14,9 +14,8 @@ permissions:
 
 jobs:
   sync:
-    # Pinned to lights-camera-bum-action's feat/template-sync. TODO: re-pin to the release that
-    # ships it (@<sha> # vX.Y.Z); then Renovate updates the pin and syncs keep each repository's own.
-    uses: bumuellp/lights-camera-bum-action/.github/workflows/template-sync.yml@977ca7a9f88eb78fe6f48325f50af1d459926c1b
+    # Renovate updates this pin; syncs keep each repository's own.
+    uses: bumuellp/lights-camera-bum-action/.github/workflows/template-sync.yml@0380e348796f8e931217e73a8935b7442f349f21 # v1.21.0
     with:
       source-repo: bumuellp/mine-your-own-bum
       # Children of this template are usually tested locally first: auto-merge is off unless
