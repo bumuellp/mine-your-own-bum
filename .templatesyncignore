@@ -23,3 +23,6 @@ trivy.yaml
 
 # Custom wrangler configurations
 integrations/discord-bot/wrangler.toml
+
+# Template-only: releases mine-your-own-bum and starts the sync in every child
+.github/workflows/template-release.yml

@@ -1,0 +1,31 @@
+---
+name: Template Release
+
+# Tags a SemVer release from Conventional Commits (only when a commit changes files
+# children receive; Renovate and docs: commits don't count) and starts the template sync in
+# every repository created from mine-your-own-bum. Template-only (see .templatesyncignore).
+'on':
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force-bump:
+        description: "Release level"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    # Pinned to lights-camera-bum-action's feat/template-sync. TODO: re-pin to the release that ships it
+    uses: bumuellp/lights-camera-bum-action/.github/workflows/template-release.yml@cff62e812b6cb12b6262cacef95d9f130d6fc5d9
+    with:
+      force-bump: ${{ inputs.force-bump || 'auto' }}
+    secrets:
+      # Least privilege: a token with only actions write on the children; falls back to the sync PAT
+      token: ${{ secrets.TEMPLATE_FANOUT_TOKEN || secrets.PAT_TEMPLATE_SYNC }}
