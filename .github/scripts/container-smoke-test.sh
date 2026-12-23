@@ -65,6 +65,14 @@ docker compose -f "$COMPOSE_FILE" config >/dev/null
 docker compose -f "$COMPOSE_ACTIVE_FILE" config >/dev/null
 docker compose -f "$COMPOSE_MODPACK_FILE" config >/dev/null
 grep -q "^#cloud-config" "$CLOUD_INIT_FILE"
+if command -v python3 >/dev/null 2>&1 && python3 -c "import yaml" >/dev/null 2>&1; then
+	python3 -c 'import base64, gzip, sys, yaml; [gzip.decompress(base64.b64decode(e["content"])).decode("utf-8") for e in yaml.safe_load(open(sys.argv[1])).get("write_files", []) if e.get("encoding") == "gz+b64"]' "$CLOUD_INIT_FILE"
+fi
+CLOUD_INIT_BYTES="$(wc -c <"$CLOUD_INIT_FILE" | tr -d '[:space:]')"
+if [ "$CLOUD_INIT_BYTES" -gt 32768 ]; then
+	echo "ERROR: Rendered cloud-init is ${CLOUD_INIT_BYTES} bytes (exceeds Hetzner Cloud 32768-byte user_data limit)." >&2
+	exit 1
+fi
 grep -q "CURSEFORGE_FILES:" "$COMPOSE_MODPACK_FILE"
 grep -q "MODRINTH_MODPACK_VERSION_TYPE: \"beta\"" "$COMPOSE_MODPACK_FILE"
 grep -q "MODRINTH_EXCLUDE_FILES:" "$COMPOSE_MODPACK_FILE"

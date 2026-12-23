@@ -25,7 +25,8 @@ write_files:
   - path: /opt/minecraft/docker-compose.yml
     permissions: "0640"
     owner: root:root
-    content: ${jsonencode(docker_compose)}
+    encoding: gz+b64
+    content: "${base64gzip(docker_compose)}"
 
   - path: /opt/minecraft/agent.env
     permissions: "0640"
@@ -36,17 +37,20 @@ write_files:
   - path: /usr/local/bin/idle-watchdog.sh
     permissions: "0755"
     owner: root:root
-    content: ${jsonencode(watchdog_script)}
+    encoding: gz+b64
+    content: "${base64gzip(watchdog_script)}"
 
   - path: /usr/local/bin/bootstrap-volume.sh
     permissions: "0755"
     owner: root:root
-    content: ${jsonencode(bootstrap_script)}
+    encoding: gz+b64
+    content: "${base64gzip(bootstrap_script)}"
 
   - path: /usr/local/bin/prune-rclone-backups.sh
     permissions: "0755"
     owner: root:root
-    content: ${jsonencode(prune_script)}
+    encoding: gz+b64
+    content: "${base64gzip(prune_script)}"
 
   - path: /etc/systemd/system/mc-idle-watchdog.service
     permissions: "0644"
