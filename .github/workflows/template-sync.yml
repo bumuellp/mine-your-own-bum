@@ -16,11 +16,15 @@ jobs:
   sync:
     # Pinned to lights-camera-bum-action's feat/template-sync. TODO: re-pin to the release that
     # ships it (@<sha> # vX.Y.Z); then Renovate updates the pin and syncs keep each repository's own.
-    uses: bumuellp/lights-camera-bum-action/.github/workflows/template-sync.yml@cff62e812b6cb12b6262cacef95d9f130d6fc5d9
+    uses: bumuellp/lights-camera-bum-action/.github/workflows/template-sync.yml@977ca7a9f88eb78fe6f48325f50af1d459926c1b
     with:
       source-repo: bumuellp/mine-your-own-bum
       # Children of this template are usually tested locally first: auto-merge is off unless
       # the repository variable TEMPLATE_SYNC_AUTOMERGE=true is set.
       automerge: ${{ vars.TEMPLATE_SYNC_AUTOMERGE || 'false' }}
+      # GitHub App instead of the PAT: set the variable TEMPLATE_SYNC_APP_CLIENT_ID and the
+      # secret TEMPLATE_SYNC_APP_PRIVATE_KEY. Without them, PAT_TEMPLATE_SYNC is used.
+      app-client-id: ${{ vars.TEMPLATE_SYNC_APP_CLIENT_ID }}
     secrets:
       token: ${{ secrets.PAT_TEMPLATE_SYNC }}
+      app-private-key: ${{ secrets.TEMPLATE_SYNC_APP_PRIVATE_KEY }}

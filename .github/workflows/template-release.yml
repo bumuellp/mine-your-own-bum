@@ -23,9 +23,12 @@ jobs:
     permissions:
       contents: write
     # Pinned to lights-camera-bum-action's feat/template-sync. TODO: re-pin to the release that ships it
-    uses: bumuellp/lights-camera-bum-action/.github/workflows/template-release.yml@cff62e812b6cb12b6262cacef95d9f130d6fc5d9
+    uses: bumuellp/lights-camera-bum-action/.github/workflows/template-release.yml@977ca7a9f88eb78fe6f48325f50af1d459926c1b
     with:
       force-bump: ${{ inputs.force-bump || 'auto' }}
+      # With a GitHub App (same variable and secret as template-sync.yml), the fan-out uses it
+      app-client-id: ${{ vars.TEMPLATE_SYNC_APP_CLIENT_ID }}
     secrets:
       # Least privilege: a token with only actions write on the children; falls back to the sync PAT
       token: ${{ secrets.TEMPLATE_FANOUT_TOKEN || secrets.PAT_TEMPLATE_SYNC }}
+      app-private-key: ${{ secrets.TEMPLATE_SYNC_APP_PRIVATE_KEY }}
