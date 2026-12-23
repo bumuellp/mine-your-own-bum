@@ -22,8 +22,7 @@ jobs:
   release:
     permissions:
       contents: write
-    # Pinned to lights-camera-bum-action's feat/template-sync. TODO: re-pin to the release that ships it
-    uses: bumuellp/lights-camera-bum-action/.github/workflows/template-release.yml@977ca7a9f88eb78fe6f48325f50af1d459926c1b
+    uses: bumuellp/lights-camera-bum-action/.github/workflows/template-release.yml@0380e348796f8e931217e73a8935b7442f349f21 # v1.21.0
     with:
       force-bump: ${{ inputs.force-bump || 'auto' }}
       # With a GitHub App (same variable and secret as template-sync.yml), the fan-out uses it
