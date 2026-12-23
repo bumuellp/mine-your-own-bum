@@ -1,37 +1,30 @@
 ---
 name: Template Sync
 
+# Renovate-style template sync, see
+# https://github.com/bumuellp/lights-camera-bum-action/tree/main/template-sync
 'on':
-  # Run weekly on Sundays at midnight UTC
+  # Same slot as Renovate ("before 6am on monday", Europe/Berlin): 03:00 UTC
   schedule:
-    - cron: '0 0 * * 0'
+    - cron: '0 3 * * 1'
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
-  actions: write
+  contents: read
 
 jobs:
   sync:
-    name: Sync with Upstream Template
-    if: github.repository != 'bumuellp/mine-your-own-bum'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          token: ${{ secrets.PAT_TEMPLATE_SYNC || secrets.GITHUB_TOKEN }}
-          persist-credentials: false
-
-      - name: Sync from Upstream Template
-        uses: AndreasAugustin/actions-template-sync@6e1d0089686f8940604fc15baae62367bf6ee860 # v2.6.0
-        with:
-          source_repo_path: bumuellp/mine-your-own-bum
-          upstream_branch: main
-          pr_title: 'chore(template): sync updates from upstream mine-your-own-bum'
-          pr_commit_msg: 'chore(template): sync upstream changes'
-          pr_branch_name_prefix: template-sync
-          source_gh_token: ${{ secrets.PAT_TEMPLATE_SYNC || secrets.GITHUB_TOKEN }}
-          target_gh_token: ${{ secrets.PAT_TEMPLATE_SYNC || secrets.GITHUB_TOKEN }}
+    # Pinned to lights-camera-bum-action's feat/template-sync. TODO: re-pin to the release that
+    # ships it (@<sha> # vX.Y.Z); then Renovate updates the pin and syncs keep each repository's own.
+    uses: bumuellp/lights-camera-bum-action/.github/workflows/template-sync.yml@977ca7a9f88eb78fe6f48325f50af1d459926c1b
+    with:
+      source-repo: bumuellp/mine-your-own-bum
+      # Children of this template are usually tested locally first: auto-merge is off unless
+      # the repository variable TEMPLATE_SYNC_AUTOMERGE=true is set.
+      automerge: ${{ vars.TEMPLATE_SYNC_AUTOMERGE || 'false' }}
+      # GitHub App instead of the PAT: set the variable TEMPLATE_SYNC_APP_CLIENT_ID and the
+      # secret TEMPLATE_SYNC_APP_PRIVATE_KEY. Without them, PAT_TEMPLATE_SYNC is used.
+      app-client-id: ${{ vars.TEMPLATE_SYNC_APP_CLIENT_ID }}
+    secrets:
+      token: ${{ secrets.PAT_TEMPLATE_SYNC }}
+      app-private-key: ${{ secrets.TEMPLATE_SYNC_APP_PRIVATE_KEY }}
