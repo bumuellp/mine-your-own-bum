@@ -22,7 +22,7 @@ EOF
 #!/usr/bin/env bash
 echo "$*" >>"$CURL_LOG"
 if [[ "$*" == *"/actions/shutdown"* ]]; then
-    printf '{"action":{"id":1}}\n201\n'
+    printf '{"action":{"id":1}}\n%s\n' "${MOCK_SHUTDOWN_HTTP:-201}"
     exit 0
 fi
 
@@ -34,7 +34,7 @@ if [ "${MOCK_INITIAL_STATUS:-running}" = "already_off" ]; then
     printf '{"server":{"status":"off"}}\n200\n'
 elif [ "${MOCK_INITIAL_STATUS:-running}" = "api_error" ]; then
     printf '{"error":"server_error"}\n500\n'
-elif [ "$count" -eq 1 ]; then
+elif [ "${MOCK_POLL_ALWAYS_RUNNING:-false}" = "true" ] || [ "$count" -eq 1 ]; then
     printf '{"server":{"status":"running"}}\n200\n'
 else
     printf '{"server":{"status":"off"}}\n'
@@ -59,7 +59,7 @@ EOF
     run "$SHUTDOWN_SCRIPT"
     [ "$status" -eq 0 ]
     [[ "$output" == *"HTTP 500"* ]]
-    ! grep -q "/actions/shutdown" "$CURL_LOG"
+    ! grep -q "/actions/shutdown" "$CURL_LOG" || false
 }
 
 @test "graceful-shutdown skips POST /actions/shutdown when server is already off" {
@@ -70,7 +70,7 @@ EOF
     run "$SHUTDOWN_SCRIPT"
     [ "$status" -eq 0 ]
     [[ "$output" == *"currently 'off'"* ]]
-    ! grep -q "/actions/shutdown" "$CURL_LOG"
+    ! grep -q "/actions/shutdown" "$CURL_LOG" || false
 }
 
 @test "graceful-shutdown dispatches POST /actions/shutdown and polls until off when running" {
@@ -82,4 +82,44 @@ EOF
     [ "$status" -eq 0 ]
     grep -q "/actions/shutdown" "$CURL_LOG"
     [[ "$output" == *"shut down cleanly"* ]]
+}
+
+@test "graceful-shutdown exits 0 without polling when POST /actions/shutdown fails" {
+    export SERVER_ID="12345"
+    export HCLOUD_TOKEN="tok_test"
+    export MOCK_INITIAL_STATUS="running"
+    export MOCK_SHUTDOWN_HTTP="422"
+
+    run "$SHUTDOWN_SCRIPT"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"HTTP 422"* ]]
+    [ "$(wc -l <"$CURL_LOG" | tr -d '[:space:]')" -eq 2 ]
+}
+
+@test "graceful-shutdown exits 0 after polling window exhaustion" {
+    export SERVER_ID="12345"
+    export HCLOUD_TOKEN="tok_test"
+    export MOCK_INITIAL_STATUS="running"
+    export MOCK_POLL_ALWAYS_RUNNING="true"
+    export MAX_WAIT_SECONDS="10"
+
+    run "$SHUTDOWN_SCRIPT"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"wait window completed"* ]]
+}
+
+@test "graceful-shutdown handles missing HCLOUD_TOKEN and config/secrets.yaml fallback" {
+    local repo="${BATS_TEST_TMPDIR}/gs_repo"
+    mkdir -p "${repo}/.github/scripts" "${repo}/config"
+    cp "$SHUTDOWN_SCRIPT" "${repo}/.github/scripts/"
+
+    SERVER_ID="12345" HCLOUD_TOKEN="" run "${repo}/.github/scripts/graceful-shutdown.sh"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"HCLOUD_TOKEN not available"* ]]
+    [ ! -s "$CURL_LOG" ]
+
+    echo 'hcloud_token: "tok_from_file" # comment' >"${repo}/config/secrets.yaml"
+    SERVER_ID="12345" HCLOUD_TOKEN="" MOCK_INITIAL_STATUS="already_off" run "${repo}/.github/scripts/graceful-shutdown.sh"
+    [ "$status" -eq 0 ]
+    grep -q "Authorization: Bearer tok_from_file" "$CURL_LOG"
 }

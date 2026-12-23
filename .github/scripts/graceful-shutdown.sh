@@ -68,7 +68,7 @@ if [ "$SHUTDOWN_CODE" -ne 201 ]; then
 fi
 
 # Allow sufficient time for mc-server stop announcement (15s) and stop_grace_period (120s)
-MAX_WAIT_SECONDS=180
+MAX_WAIT_SECONDS="${MAX_WAIT_SECONDS:-180}"
 POLL_INTERVAL=5
 ATTEMPTS=$((MAX_WAIT_SECONDS / POLL_INTERVAL))
 
