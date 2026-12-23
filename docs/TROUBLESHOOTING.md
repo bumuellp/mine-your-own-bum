@@ -188,7 +188,10 @@ Commit and push to `main`. When restarted, the server allows offline connections
 * **In Offline Mode (`online_mode: false`)**: The server cannot contact Mojang's central UUID lookup server. Instead, Minecraft generates offline UUIDs derived from the player's username hash. If the player has never connected to this specific server, their offline UUID does not exist in `usercache.json`, preventing `/whitelist add` from recognizing them.
 * **Bedrock Players**: Bedrock players do not have Mojang UUIDs.
 
-#### Solution: Temporary First-Join Workaround
+#### Solution: Whitelist the Offline Name
+With `online_mode: false`, add the player as `"<ExactPlayerName>:offline"` to `minecraft.whitelist` in `config/settings.yaml`, push to `main`, and restart the server. See [Player Management](PLAYER_MANAGEMENT.md).
+
+#### Alternative Without a Restart: First-Join Workaround
 1. Temporarily disable the whitelist in-game via a connected operator or the virtual console:
    ```text
    /whitelist off
