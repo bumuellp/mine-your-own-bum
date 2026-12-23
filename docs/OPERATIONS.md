@@ -37,6 +37,9 @@ When zero players are connected to the server for `idle_timeout_minutes` (config
 2. Broadcasts a countdown warning to in-game chat and flushes world chunks safely to the persistent block volume (`save-all flush`).
 3. Dispatches the `server-stop.yml` GitHub Actions workflow via the scoped GitHub PAT (`github_pat` / `PAT_WATCHDOG`).
 
+> [!WARNING]
+> The watchdog also stops the server when the `mc-server` container has not been running for 15 minutes, so a failed boot does not cost money forever. For longer maintenance with the container stopped, first run `sudo systemctl stop mc-idle-watchdog.timer` on the server.
+
 #### Option 2: Manual Teardown via GitHub Actions
 1. Navigate to **Actions > Stop Minecraft Server**.
 2. Click **Run workflow**.

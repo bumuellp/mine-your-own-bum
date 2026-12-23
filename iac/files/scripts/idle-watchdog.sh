@@ -57,12 +57,32 @@ dispatch_stop_workflow() {
 # If a stop is already pending (e.g. previous dispatch attempt failed), retry immediately
 if [ -f "$PENDING_STOP_FILE" ]; then
 	log_console "Pending stop detected from previous interval. Retrying GitHub Actions dispatch..."
-	dispatch_stop_workflow
+	if dispatch_stop_workflow; then
+		sync
+		systemctl poweroff || true
+	fi
 	exit 0
 fi
 
-# Ensure docker container mc-server is active
+# Ensure docker container mc-server is active; if it never starts, count boot-fail
+# ticks so an orphaned VM still terminates instead of billing forever.
 if ! docker ps -q --filter "name=mc-server" | grep -q .; then
+	BOOT_TICKS=0
+	if [ -f "$BOOT_FAIL_FILE" ]; then
+		BOOT_TICKS="$(cat "$BOOT_FAIL_FILE" 2>/dev/null || echo 0)"
+	fi
+	BOOT_TICKS=$((BOOT_TICKS + 1))
+	echo "$BOOT_TICKS" >"$BOOT_FAIL_FILE"
+	echo "Idle Watchdog: mc-server container not running. Boot/init ticks: ${BOOT_TICKS}/${BOOT_TIMEOUT_MINUTES}"
+
+	if [ "$BOOT_TICKS" -ge "$BOOT_TIMEOUT_MINUTES" ]; then
+		log_console "mc-server failed to start within ${BOOT_TIMEOUT_MINUTES} minutes. Initiating emergency shutdown..."
+		touch "$PENDING_STOP_FILE"
+		if dispatch_stop_workflow; then
+			sync
+			systemctl poweroff || true
+		fi
+	fi
 	exit 0
 fi
 
