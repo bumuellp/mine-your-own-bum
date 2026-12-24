@@ -124,7 +124,7 @@ provider "hcloud" {
 
 # 1. Persistent Storage (Retained across server destructions)
 module "volume" {
-  source   = "git::https://github.com/bumuellp/tofu-bum.git//modules/hcloud-volume?ref=v1.0.1"
+  source   = "git::https://github.com/bumuellp/tofu-bum.git//modules/hcloud-volume?ref=v1.1.0"
   name     = "${var.server_name}-data"
   size     = local.settings.server.volume_size_gb
   location = local.settings.server.location
@@ -163,7 +163,7 @@ locals {
 }
 
 module "firewall" {
-  source = "git::https://github.com/bumuellp/tofu-bum.git//modules/hcloud-firewall?ref=v1.0.1"
+  source = "git::https://github.com/bumuellp/tofu-bum.git//modules/hcloud-firewall?ref=v1.1.0"
   name   = "${var.server_name}-firewall"
   rules  = local.firewall_rules
 }
@@ -215,7 +215,7 @@ locals {
   cloud_init = templatefile("${path.module}/templates/cloud-init.yaml.tftpl", {
     always_on              = (var.github_repository == null) ? false : local.settings.server.always_on
     idle_timeout           = local.settings.server.idle_timeout_minutes
-    github_repository      = coalesce(var.github_repository, "")
+    github_repository      = var.github_repository == null ? "" : var.github_repository
     github_pat             = local.github_pat
     github_api_version     = trimspace(file("${path.module}/../.github-api-version"))
     keyboard_layout        = local.keyboard_layout
@@ -233,7 +233,7 @@ locals {
 
 # 4. Ephemeral Compute Instance
 module "server" {
-  source       = "git::https://github.com/bumuellp/tofu-bum.git//modules/hcloud-ephemeral-server?ref=v1.0.1"
+  source       = "git::https://github.com/bumuellp/tofu-bum.git//modules/hcloud-ephemeral-server?ref=v1.1.0"
   name         = var.server_name
   server_type  = local.server_type
   image        = local.effective_image
