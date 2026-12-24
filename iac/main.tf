@@ -215,7 +215,7 @@ locals {
   cloud_init = templatefile("${path.module}/templates/cloud-init.yaml.tftpl", {
     always_on              = (var.github_repository == null) ? false : local.settings.server.always_on
     idle_timeout           = local.settings.server.idle_timeout_minutes
-    github_repository      = coalesce(var.github_repository, "")
+    github_repository      = var.github_repository == null ? "" : var.github_repository
     github_pat             = local.github_pat
     github_api_version     = trimspace(file("${path.module}/../.github-api-version"))
     keyboard_layout        = local.keyboard_layout
