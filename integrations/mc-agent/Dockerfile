@@ -13,22 +13,19 @@ ENV XX_RUSTFLAGS="-C target-feature=+crt-static"
 # 1. Dependency caching layer using dummy sources (native host speed via xx, no QEMU).
 COPY Cargo.toml Cargo.lock ./
 RUN xx-cargo --setup-target-triple && \
-    TARGET="$(xx-cargo --print-target-triple)" && \
     mkdir -p src && \
     echo "pub fn _dummy() {}" > src/lib.rs && \
     echo "fn main() {}" > src/main.rs && \
     xx-cargo build --release --locked && \
-    rm -rf src \
-      "target/$TARGET/release/.fingerprint/mc-agent-"* \
-      "target/$TARGET/release/deps/mc_agent"* \
-      "target/$TARGET/release/deps/libmc_agent"* \
-      "target/$TARGET/release/mc-agent"*
+    rm -rf src
 
-# 2. Build actual mc-agent binary statically linked against musl
+# 2. Build actual mc-agent binary statically linked against musl.
+# touch makes Cargo rebuild the dummy sources; grep fails the build if it did not.
 COPY src ./src
-RUN TARGET="$(xx-cargo --print-target-triple)" && \
+RUN touch src/*.rs && \
     xx-cargo build --release --locked && \
-    cp "target/$TARGET/release/mc-agent" /build/mc-agent
+    cp "target/$(xx-cargo --print-target-triple)/release/mc-agent" /build/mc-agent && \
+    grep -q AGENT_SHARED_SECRET /build/mc-agent
 
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=builder /build/mc-agent /mc-agent

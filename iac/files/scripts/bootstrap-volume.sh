@@ -60,5 +60,6 @@ fi
 
 # Mount volume and verify
 mount -a
-mkdir -p "${MOUNT_POINT}/backups"
+mkdir -p "${MOUNT_POINT}/backups" "${MOUNT_POINT}/logs"
+chown 1000:1000 "${MOUNT_POINT}/logs" 2>/dev/null || true
 log "Persistent volume successfully mounted at ${MOUNT_POINT}."

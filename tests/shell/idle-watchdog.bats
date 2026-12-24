@@ -96,7 +96,8 @@ EOF
     run "$WATCHDOG_SCRIPT"
     [ "$status" -eq 0 ]
     grep -q "curl.*server-stop.yml/dispatches" "$CALL_LOG"
-    ! grep -q "docker exec" "$CALL_LOG"
+    ! grep -q "docker exec" "$CALL_LOG" || false
+    grep -q "systemctl poweroff" "$CALL_LOG"
     [ ! -f "$PENDING_STOP_FILE" ]
 }
 
@@ -132,4 +133,70 @@ EOF
     run "$WATCHDOG_SCRIPT"
     [ "$status" -eq 0 ]
     [ ! -f "$BOOT_FAIL_FILE" ]
+}
+
+@test "idle-watchdog increments boot fail counter and shuts down when mc-server never starts" {
+    cat <<'EOF' >"${MOCK_BIN}/docker"
+#!/usr/bin/env bash
+echo "docker $*" >>"$CALL_LOG"
+exit 0
+EOF
+    chmod +x "${MOCK_BIN}/docker"
+    export BOOT_TIMEOUT_MINUTES="2"
+    export GITHUB_REPOSITORY="example-owner/example-repo"
+    export GITHUB_PAT="ghp_test_token"
+
+    run "$WATCHDOG_SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$BOOT_FAIL_FILE")" = "1" ]
+    ! grep -q "systemctl poweroff" "$CALL_LOG" || false
+
+    run "$WATCHDOG_SCRIPT"
+    [ "$status" -eq 0 ]
+    grep -q "curl.*server-stop.yml/dispatches" "$CALL_LOG"
+    grep -q "systemctl poweroff" "$CALL_LOG"
+}
+
+@test "idle-watchdog keeps PENDING_STOP_FILE and skips poweroff when curl dispatch fails" {
+    echo "2" >"$STATE_FILE"
+    export IDLE_TIMEOUT_MINUTES="3"
+    export GITHUB_REPOSITORY="example-owner/example-repo"
+    export GITHUB_PAT="ghp_test_token"
+    export MOCK_CURL_EXIT=1
+
+    run "$WATCHDOG_SCRIPT"
+    [ "$status" -eq 0 ]
+    [ -f "$PENDING_STOP_FILE" ]
+    ! grep -q "systemctl poweroff" "$CALL_LOG" || false
+}
+
+@test "idle-watchdog warns and still powers off without GITHUB_PAT, and handles fallback RCON formats" {
+    # Fallback regex 'Online (2): a, b' resets counter; digit-less output clears boot-fail and exits 0
+    echo "2" >"$STATE_FILE"
+    export MOCK_RCON_OUT="Online (2): a, b"
+    run "$WATCHDOG_SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$STATE_FILE")" = "0" ]
+
+    echo "2" >"$BOOT_FAIL_FILE"
+    export MOCK_RCON_OUT="Authentication failed"
+    run "$WATCHDOG_SCRIPT"
+    [ "$status" -eq 0 ]
+    [ ! -f "$BOOT_FAIL_FILE" ]
+    [ "$(cat "$STATE_FILE")" = "0" ]
+
+    # Missing GITHUB_PAT warns, skips curl, cleans markers, and powers off
+    echo "2" >"$STATE_FILE"
+    export MOCK_RCON_OUT="Online (0)"
+    export IDLE_TIMEOUT_MINUTES="3"
+    export GITHUB_PAT=""
+    export GITHUB_REPOSITORY="example-owner/example-repo"
+
+    run "$WATCHDOG_SCRIPT"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"GITHUB_PAT or GITHUB_REPOSITORY not configured"* ]]
+    ! grep -q "^curl " "$CALL_LOG" || false
+    grep -q "systemctl poweroff" "$CALL_LOG"
+    [ ! -f "$STATE_FILE" ]
+    [ ! -f "$PENDING_STOP_FILE" ]
 }

@@ -87,3 +87,72 @@ EOF
     [ "$status" -eq 0 ]
     [ "$output" = "" ]
 }
+
+@test "get_setting isolates colliding section keys and get_setting_list stops at sibling keys" {
+    cat <<'EOF' >"$SETTINGS_FILE"
+server:
+  server_type: "cax21"
+minecraft:
+  server_type: "MODRINTH"
+  modrinth_projects:
+    - "mekanism"
+  curseforge_projects:
+    - "projecte"
+EOF
+    run get_setting "server" "server_type"
+    [ "$output" = "cax21" ]
+    run get_setting "minecraft" "server_type"
+    [ "$output" = "MODRINTH" ]
+
+    run get_setting_list "minecraft" "modrinth_projects"
+    [ "$status" -eq 0 ]
+    [ "${#lines[@]}" -eq 1 ]
+    [ "${lines[0]}" = "mekanism" ]
+}
+
+@test "init_preflight handles example fallback, sops decryption, missing secrets, and CI masking" {
+    local repo="${BATS_TEST_TMPDIR}/common_repo"
+    local mock_bin="${BATS_TEST_TMPDIR}/common_bin"
+    mkdir -p "${repo}/scripts/lib" "${repo}/config" "${mock_bin}"
+    cp "${REPO_ROOT}/scripts/lib/common.sh" "${repo}/scripts/lib/"
+    cat <<'EOF' >"${repo}/scripts/caller.sh"
+#!/usr/bin/env bash
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+init_preflight
+echo "SETTINGS=${SETTINGS_FILE}"
+echo "SECRETS=${SECRETS_FILE}"
+echo "TOKEN=$(get_secret hcloud_token)"
+EOF
+    chmod +x "${repo}/scripts/caller.sh"
+    echo "server:" >"${repo}/config/settings.example.yaml"
+
+    # 1. Missing both secrets files fails
+    run "${repo}/scripts/caller.sh"
+    [ "$status" -eq 1 ]
+
+    # 2. Encrypted secrets via mock sops with CI masking (omits <=3 char secret)
+    echo "enc: true" >"${repo}/config/secrets.enc.yaml"
+    cat <<'EOF' >"${mock_bin}/sops"
+#!/usr/bin/env bash
+if [ "${MOCK_SOPS_FAIL:-false}" = "true" ]; then
+    exit 1
+fi
+cat <<'YAML'
+hcloud_token: "hc_long_secret"
+short_key: "abc"
+YAML
+EOF
+    chmod +x "${mock_bin}/sops"
+    PATH="${mock_bin}:${PATH}" GITHUB_ACTIONS="true" run "${repo}/scripts/caller.sh"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"SETTINGS=config/settings.example.yaml"* ]]
+    [[ "$output" == *"SECRETS=config/secrets.enc.yaml"* ]]
+    [[ "$output" == *"TOKEN=hc_long_secret"* ]]
+    [[ "$output" == *"::add-mask::hc_long_secret"* ]]
+    [[ "$output" != *"::add-mask::abc"* ]]
+
+    # 3. Failed sops decrypt aborts
+    PATH="${mock_bin}:${PATH}" MOCK_SOPS_FAIL="true" run "${repo}/scripts/caller.sh"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Failed to decrypt"* ]]
+}

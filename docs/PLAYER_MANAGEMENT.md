@@ -9,6 +9,8 @@ This guide explains crossplay player authentication, player access control, and 
 When `whitelist_enabled: true` is set in `config/settings.yaml`, unauthorized players cannot join the server.
 
 * **Java Edition Players**: Authenticated via Mojang session servers. Whitelist entries use standard Minecraft usernames (e.g., `"Steve"`). The container automatically resolves their Mojang UUIDs.
+  * **With `online_mode: false`**, use `"Steve:offline"` in `whitelist` and `ops`. In this mode the server derives the UUID from the exact, case-sensitive name, so the Mojang UUID of a plain `"Steve"` does not match and the player is refused.
+  * **Security**: In this mode, anyone can join under any name, including an operator's. Only use it with an in-game login mod and `auth_password` (see `rcon_startup_commands` in the [Configuration Reference](CONFIGURATION.md)).
 * **Bedrock Edition Players (Geyser / Floodgate)**: Because Mojang APIs do not index Microsoft / Xbox Gamertags, Bedrock players use deterministic **Floodgate UUIDs** (`00000000-0000-0000-xxxx-xxxxxxxxxxxx` derived mathematically from their numeric Xbox User ID).
 
 ---

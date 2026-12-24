@@ -125,7 +125,6 @@ impl Default for DiscordWebhookClient {
 
 impl DiscordWebhookClient {
     pub fn new() -> Self {
-        let _ = rustls::crypto::ring::default_provider().install_default();
         let client = Client::builder()
             .timeout(Duration::from_secs(5))
             .build()
@@ -218,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    fn test_discord_webhook_client_initializes_with_ring_provider() {
+    fn test_discord_webhook_client_initializes() {
         let _client = DiscordWebhookClient::new();
     }
 }

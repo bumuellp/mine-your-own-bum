@@ -49,3 +49,22 @@ EOF
     source "${REPO_ROOT}/scripts/preflight.d/80-agent.sh"
     [ "$ALL_OK" -eq 0 ]
 }
+
+@test "80-agent rejects placeholder tokens, short agent_shared_secret, and invalid command webhook" {
+    DECRYPTED='cloudflare_tunnel_token: "CHANGE_ME_TOKEN"'
+    ALL_OK=0; source "${REPO_ROOT}/scripts/preflight.d/80-agent.sh"
+    [ "$ALL_OK" -eq 1 ]
+
+    DECRYPTED='cloudflare_tunnel_token: "eyJhIjoiMTIzNDU2In0="
+agent_shared_secret: "too-short"'
+    ALL_OK=0; source "${REPO_ROOT}/scripts/preflight.d/80-agent.sh"
+    [ "$ALL_OK" -eq 1 ]
+
+    DECRYPTED='discord_command_webhook_url: "https://discord.com/api/webhooks/YOUR_WEBHOOK"'
+    ALL_OK=0; source "${REPO_ROOT}/scripts/preflight.d/80-agent.sh"
+    [ "$ALL_OK" -eq 1 ]
+
+    DECRYPTED='discord_command_webhook_url: "https://example.com/webhooks/123"'
+    ALL_OK=0; source "${REPO_ROOT}/scripts/preflight.d/80-agent.sh"
+    [ "$ALL_OK" -eq 1 ]
+}

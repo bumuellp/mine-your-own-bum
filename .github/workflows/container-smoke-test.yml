@@ -52,7 +52,7 @@ jobs:
       - name: Decrypt CurseForge API Key
         id: sec
         if: hashFiles('config/secrets.enc.yaml') != '' && env.SOPS_AGE_KEY != ''
-        uses: bumuellp/lights-camera-bum-action/decrypt-sops@34fd1ec3bc1c86211628dd1a8ba7cbd7da0a9594 # v1.15.1
+        uses: bumuellp/lights-camera-bum-action/decrypt-sops@af1db412bbcb09afb8113dac65eaadeafa85f6c9 # v1.16.0
         with:
           age-key: ${{ secrets.SOPS_AGE_KEY }}
           file: config/secrets.enc.yaml

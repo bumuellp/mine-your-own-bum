@@ -26,20 +26,15 @@ else
 	export TF_VAR_state_encryption_passphrase="$PASSPHRASE"
 	export TF_VAR_hcloud_token="${HCLOUD_TOKEN:-}"
 
-	STATE_KEY="$(awk -F'"' '/key[ \t]*=/ {print $2; exit}' iac/versions.tf)"
+	IAC_DIR="${REPO_ROOT}/iac"
+	STATE_KEY="$(awk -F'"' '/key[ \t]*=/ {print $2; exit}' "${IAC_DIR}/versions.tf")"
 	[ -n "$STATE_KEY" ] || STATE_KEY="mine-your-own-bum/terraform.tfstate"
 
-	if (cd iac && tofu init \
-		-backend-config="bucket=${S3_BUCKET}" \
-		-backend-config="endpoint=${S3_ENDPOINT}" \
-		-backend-config="access_key=${S3_ACCESS_KEY}" \
-		-backend-config="secret_key=${S3_SECRET_KEY}" \
-		-backend-config="key=${STATE_KEY}" \
-		-reconfigure >/dev/null 2>&1); then
-		echo -e "${GREEN}[✓] S3 Backend & State Encryption:${NC} Connected and authenticated successfully."
+	if [ -f "${IAC_DIR}/.terraform/terraform.tfstate" ]; then
+		echo -e "${GREEN}[✓] S3 Backend & State Encryption:${NC} Reusing initialized OpenTofu backend."
 
 		# Test state decryption on the real state file
-		if (cd iac && tofu state pull >/dev/null 2>&1); then
+		if (cd "${IAC_DIR}" && AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-$S3_ACCESS_KEY}" AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-$S3_SECRET_KEY}" tofu state pull >/dev/null 2>&1); then
 			echo -e "${GREEN}[✓] OpenTofu State Decryption:${NC} Remote state '${STATE_KEY}' verified and readable."
 		else
 			echo -e "${RED}[✗] OpenTofu State Decryption:${NC} Failed to decrypt remote state. Verify state_encryption_passphrase."
@@ -47,18 +42,51 @@ else
 		fi
 
 		# Validate OpenTofu syntax, modules, and .tftpl templates
-		if (cd iac && tofu validate >/dev/null 2>&1); then
+		if VALIDATE_OUT="$(cd "${IAC_DIR}" && tofu validate 2>&1)"; then
 			echo -e "${GREEN}[✓] OpenTofu Code & Templates:${NC} Configuration and .tftpl templates validated successfully."
 		else
 			echo -e "${RED}[✗] OpenTofu Validation:${NC} Configuration or template syntax error detected."
-			(cd iac && tofu validate)
+			printf '%s\n' "$VALIDATE_OUT"
+			ALL_OK=1
+		fi
+	else
+		TMP_TF_DATA_DIR="$(mktemp -d)"
+		HAD_LOCK_FILE=false
+		[ -f "${IAC_DIR}/.terraform.lock.hcl" ] && HAD_LOCK_FILE=true
+
+		if (cd "${IAC_DIR}" && TF_DATA_DIR="$TMP_TF_DATA_DIR" tofu init \
+			-backend-config="bucket=${S3_BUCKET}" \
+			-backend-config="endpoint=${S3_ENDPOINT}" \
+			-backend-config="access_key=${S3_ACCESS_KEY}" \
+			-backend-config="secret_key=${S3_SECRET_KEY}" \
+			-backend-config="key=${STATE_KEY}" \
+			-reconfigure >/dev/null 2>&1); then
+			echo -e "${GREEN}[✓] S3 Backend & State Encryption:${NC} Connected and authenticated successfully."
+
+			# Test state decryption on the real state file
+			if (cd "${IAC_DIR}" && AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-$S3_ACCESS_KEY}" AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-$S3_SECRET_KEY}" TF_DATA_DIR="$TMP_TF_DATA_DIR" tofu state pull >/dev/null 2>&1); then
+				echo -e "${GREEN}[✓] OpenTofu State Decryption:${NC} Remote state '${STATE_KEY}' verified and readable."
+			else
+				echo -e "${RED}[✗] OpenTofu State Decryption:${NC} Failed to decrypt remote state. Verify state_encryption_passphrase."
+				ALL_OK=1
+			fi
+
+			# Validate OpenTofu syntax, modules, and .tftpl templates
+			if VALIDATE_OUT="$(cd "${IAC_DIR}" && TF_DATA_DIR="$TMP_TF_DATA_DIR" tofu validate 2>&1)"; then
+				echo -e "${GREEN}[✓] OpenTofu Code & Templates:${NC} Configuration and .tftpl templates validated successfully."
+			else
+				echo -e "${RED}[✗] OpenTofu Validation:${NC} Configuration or template syntax error detected."
+				printf '%s\n' "$VALIDATE_OUT"
+				ALL_OK=1
+			fi
+		else
+			echo -e "${RED}[✗] S3 Backend:${NC} Initialization failed. Check bucket, endpoint, and S3 credentials."
 			ALL_OK=1
 		fi
 
-		rm -rf iac/.terraform iac/.terraform.lock.hcl
-	else
-		rm -rf iac/.terraform iac/.terraform.lock.hcl
-		echo -e "${RED}[✗] S3 Backend:${NC} Initialization failed. Check bucket, endpoint, and S3 credentials."
-		ALL_OK=1
+		rm -rf "$TMP_TF_DATA_DIR"
+		if [ "$HAD_LOCK_FILE" = "false" ]; then
+			rm -f "${IAC_DIR}/.terraform.lock.hcl"
+		fi
 	fi
 fi

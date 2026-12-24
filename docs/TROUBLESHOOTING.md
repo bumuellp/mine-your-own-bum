@@ -188,7 +188,10 @@ Commit and push to `main`. When restarted, the server allows offline connections
 * **In Offline Mode (`online_mode: false`)**: The server cannot contact Mojang's central UUID lookup server. Instead, Minecraft generates offline UUIDs derived from the player's username hash. If the player has never connected to this specific server, their offline UUID does not exist in `usercache.json`, preventing `/whitelist add` from recognizing them.
 * **Bedrock Players**: Bedrock players do not have Mojang UUIDs.
 
-#### Solution: Temporary First-Join Workaround
+#### Solution: Whitelist the Offline Name
+With `online_mode: false`, add the player as `"<ExactPlayerName>:offline"` to `minecraft.whitelist` in `config/settings.yaml`, push to `main`, and restart the server. See [Player Management](PLAYER_MANAGEMENT.md).
+
+#### Alternative Without a Restart: First-Join Workaround
 1. Temporarily disable the whitelist in-game via a connected operator or the virtual console:
    ```text
    /whitelist off
@@ -233,3 +236,55 @@ When configuring the **Interactions Endpoint URL** in the Discord Developer Port
    This will display real-time diagnostic traces and any signature mismatch details.
 
 For additional bot details, refer to the [Discord Bot Guide](../integrations/discord-bot/README.md).
+
+
+---
+
+## 📜 Live Worker Logs
+
+```bash
+npx --prefix integrations/discord-bot wrangler tail --cwd integrations/discord-bot
+```
+
+---
+
+## 📈 Performance & Lag Profiling
+
+Run these in Discord with `/mc-cmd`. The `spark` commands need the [spark](https://spark.lucko.me/) mod or plugin.
+
+```text
+# CPU and tick profiling
+/mc-cmd command:spark profiler start
+/mc-cmd command:spark profiler start --only-ticks-over 50
+/mc-cmd command:spark profiler start --thread *
+/mc-cmd command:spark profiler info
+/mc-cmd command:spark profiler open
+/mc-cmd command:spark profiler stop
+/mc-cmd command:spark profiler cancel
+
+# Health, TPS, and lag spikes
+/mc-cmd command:spark health
+/mc-cmd command:spark health --memory
+/mc-cmd command:spark tps
+/mc-cmd command:spark tickmonitor
+
+# Memory and garbage collection
+/mc-cmd command:spark gc
+/mc-cmd command:spark gcmonitor
+/mc-cmd command:spark heapsummary
+/mc-cmd command:spark heapdump
+
+# Built into Minecraft
+/mc-cmd command:perf start
+/mc-cmd command:perf stop
+/mc-cmd command:jfr start
+/mc-cmd command:jfr stop
+/mc-cmd command:debug start
+/mc-cmd command:debug stop
+
+# NeoForge only (<type> is te or entity, <duration> is in seconds)
+/mc-cmd command:neoforge tps
+/mc-cmd command:neoforge track start <type> <duration>
+/mc-cmd command:neoforge track reset
+/mc-cmd command:neoforge entity list
+```

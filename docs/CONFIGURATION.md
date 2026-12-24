@@ -122,12 +122,12 @@ discord:
 | `online_mode` | `bool` | `true` | When `true`, authenticates connecting players against Mojang session servers. Set to `false` for offline or LAN-only play. |
 | `enforce_secure_profile` | `bool` | `true` | When `true`, requires players to have a Mojang-signed public key / secure chat profile. Set `false` if using offline mode or clients without signed profiles. |
 | `whitelist_enabled` | `bool` | `true` | When `true`, enforces native player access control. Unauthorized players cannot connect. See [Player Management Guide](PLAYER_MANAGEMENT.md). |
-| `whitelist` | `list` | `[...]` | Whitelisted players. Java players use username (e.g. `"Steve"`). Bedrock players use Floodgate UUIDs (e.g. `"00000000-0000-0000-xxxx-xxxxxxxxxxxx"` derived from Xbox XUID). |
+| `whitelist` | `list` | `[...]` | Whitelisted players. Java players use username (e.g. `"Steve"`, or `"Steve:offline"` with `online_mode: false`). Bedrock players use Floodgate UUIDs (e.g. `"00000000-0000-0000-xxxx-xxxxxxxxxxxx"` derived from Xbox XUID). |
 | `ops` | `list` | `[...]` | Server operators granted permission level 4 (`/gamemode`, `/fwhitelist`, `/kick`, etc.). Format matches `whitelist`. |
 | `modrinth_modpack` | `string` | `""` | Optional Modrinth modpack slug, channel, or version (e.g. `"create-combined:beta"`, `"cobblemon-fabric"`, or `"create-combined:2.0.0B8"`). Supports `:release`, `:beta`, `:alpha`, or `:version` suffixes. Automatically increases the container startup healthcheck `start_period` to `5m`. |
 | `modrinth_projects` | `list` | `[...]` | Mods/plugins resolved and downloaded from Modrinth automatically on boot (loader-specific). Individual release channels or versions can be specified using `slug:channel` (e.g. `geyser:beta`, `floodgate:beta`) or pinned versions (`slug:version`). Unqualified mods default to stable `release`. |
 | `curseforge_projects` | `list` | `[]` | Optional CurseForge project slugs or numeric IDs downloaded automatically on boot. Requires `cf_api_key` in `config/secrets.enc.yaml`. |
-| `rcon_startup_commands` | `list` | `[]` | Optional RCON commands executed automatically once the server finishes booting (e.g. configuring offline-mode auth mods). Supports `${AUTH_PASSWORD}` placeholder interpolation from SOPS `auth_password`. |
+| `rcon_startup_commands` | `list` | `[]` | Optional RCON commands executed automatically once the server finishes booting (e.g. configuring offline-mode auth mods). Supports `${AUTH_PASSWORD}` placeholder interpolation from SOPS `auth_password`. Put the placeholder in double quotes so passwords with special characters work, e.g. `'neologin setpassword Steve "${AUTH_PASSWORD}"'`. |
 | `plugins` | `list` | `[]` | HTTP/HTTPS direct download URLs for jar plugins (primarily for Paper/Bukkit servers or standalone jars). |
 
 ---

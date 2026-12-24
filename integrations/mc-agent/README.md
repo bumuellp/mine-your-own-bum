@@ -15,7 +15,7 @@ A minimal, static Rust (`musl` + `distroless/nonroot`) sidecar container running
 - `GET /healthz` is unauthenticated for Docker container healthchecks.
 - All `/api/*` endpoints require `Authorization: Bearer <AGENT_SHARED_SECRET>` verified using constant-time byte comparison.
 - Container runs as UID/GID `65532:65532` (`gcr.io/distroless/static-debian12:nonroot`).
-- Outbound HTTPS webhook delivery uses `rustls` + `ring` (zero OpenSSL or AWS-LC C dependencies).
+- Outbound HTTPS webhook delivery uses `rustls` + `aws-lc-rs` (statically linked, no OpenSSL) and supports the post-quantum key exchange `X25519MLKEM768`.
 
 ## Multi-Arch Docker Build
 
