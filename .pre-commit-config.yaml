@@ -10,7 +10,7 @@ repos:
         args: [--fix=lf]
 
   - repo: https://github.com/bumuellp/cabumtain-hook
-    rev: 48f40081319e918188c30ffe887dbff7de516855  # v1.7.0
+    rev: 6a1738984535a3507326440674a42cf6d7bc18ce  # v1.10.2
     hooks:
       - id: commit-msg
       - id: secret-scan
