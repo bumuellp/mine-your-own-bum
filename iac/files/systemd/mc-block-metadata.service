@@ -1,0 +1,12 @@
+[Unit]
+Description=Keep containers away from the Hetzner metadata service (it holds the user data with secrets)
+# Docker keeps an existing DOCKER-USER chain, so the rule is in place before any container starts
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'iptables -N DOCKER-USER 2>/dev/null; iptables -C DOCKER-USER -d 169.254.169.254/32 -j DROP 2>/dev/null || iptables -I DOCKER-USER -d 169.254.169.254/32 -j DROP'
+
+[Install]
+WantedBy=multi-user.target

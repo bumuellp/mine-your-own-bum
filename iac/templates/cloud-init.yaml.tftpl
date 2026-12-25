@@ -52,6 +52,11 @@ write_files:
     encoding: gz+b64
     content: "${base64gzip(prune_script)}"
 
+  - path: /etc/systemd/system/mc-block-metadata.service
+    permissions: "0644"
+    owner: root:root
+    content: ${jsonencode(block_metadata_service)}
+
   - path: /etc/systemd/system/mc-idle-watchdog.service
     permissions: "0644"
     owner: root:root
@@ -63,7 +68,7 @@ write_files:
     content: ${jsonencode(systemd_timer)}
 
 runcmd:
-  - iptables -I DOCKER-USER -d 169.254.169.254/32 -j DROP || true
+  - systemctl enable --now mc-block-metadata.service
   - localectl set-keymap "${keyboard_layout}" || loadkeys "${keyboard_layout}" || true
   - /usr/local/bin/bootstrap-volume.sh "${volume_id}" "/mnt/mc-data"
 %{ if length(modrinth_exclude_files) > 0 ~}

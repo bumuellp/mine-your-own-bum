@@ -154,6 +154,7 @@ locals {
     watchdog_script        = file("${path.module}/../../iac/files/scripts/idle-watchdog.sh")
     bootstrap_script       = file("${path.module}/../../iac/files/scripts/bootstrap-volume.sh")
     prune_script           = file("${path.module}/../../iac/files/scripts/prune-rclone-backups.sh")
+    block_metadata_service = file("${path.module}/../../iac/files/systemd/mc-block-metadata.service")
     systemd_service        = file("${path.module}/../../iac/files/systemd/mc-idle-watchdog.service")
     systemd_timer          = file("${path.module}/../../iac/files/systemd/mc-idle-watchdog.timer")
   })
