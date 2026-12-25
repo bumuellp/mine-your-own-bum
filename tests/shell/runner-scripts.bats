@@ -80,3 +80,26 @@ EOF
     [ "$status" -eq 1 ]
     [[ "$output" == *"not found after 60 seconds"* ]]
 }
+
+@test "mc-block-metadata.service adds the firewall rule once, before Docker starts" {
+    local unit="${REPO_ROOT}/iac/files/systemd/mc-block-metadata.service"
+    local rules="${BATS_TEST_TMPDIR}/rules"
+    : >"$rules"
+    cat <<EOF >"${MOCK_BIN}/iptables"
+#!/usr/bin/env bash
+action="\$1"; shift
+case "\$action" in
+-C) grep -qxF -- "\$*" "$rules" ;;
+-I) echo "\$*" >>"$rules" ;;
+esac
+EOF
+    chmod +x "${MOCK_BIN}/iptables"
+
+    grep -qx 'Before=docker.service' "$unit"
+    local command
+    command="$(sed -n "s/^ExecStart=\/bin\/sh -c '\(.*\)'$/\1/p" "$unit")"
+    [ -n "$command" ]
+    sh -c "$command"
+    sh -c "$command"
+    [ "$(cat "$rules")" = "DOCKER-USER -d 169.254.169.254/32 -j DROP" ]
+}
