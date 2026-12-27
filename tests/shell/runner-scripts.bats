@@ -103,3 +103,15 @@ EOF
     sh -c "$command"
     [ "$(cat "$rules")" = "DOCKER-USER -d 169.254.169.254/32 -j DROP" ]
 }
+
+@test "containers never start without the metadata block" {
+    # After a reboot
+    grep -qx 'RequiredBy=docker.service' "${REPO_ROOT}/iac/files/systemd/mc-block-metadata.service"
+
+    # On the first boot, where Docker already runs before cloud-init
+    local template="${REPO_ROOT}/iac/templates/cloud-init.yaml.tftpl"
+    local starts
+    starts="$(grep 'docker compose up' "$template")"
+    [ -n "$starts" ]
+    ! grep -v -- '- systemctl is-active --quiet mc-block-metadata.service && ' <<<"$starts" || false
+}

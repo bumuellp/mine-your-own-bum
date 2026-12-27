@@ -68,6 +68,7 @@ write_files:
     content: ${jsonencode(systemd_timer)}
 
 runcmd:
+  - systemctl daemon-reload
   - systemctl enable --now mc-block-metadata.service
   - localectl set-keymap "${keyboard_layout}" || loadkeys "${keyboard_layout}" || true
   - /usr/local/bin/bootstrap-volume.sh "${volume_id}" "/mnt/mc-data"
@@ -75,7 +76,7 @@ runcmd:
   - for pat in ${join(" ", [for f in modrinth_exclude_files : jsonencode(f)])}; do find /mnt/mc-data/mods -maxdepth 1 -type f -iname "*$${pat}*" -delete 2>/dev/null || true; done
 %{ endif ~}
   - PUBLIC_IP="$(curl -fsS --max-time 3 http://169.254.169.254/hetzner/v1/metadata/public-ipv4 2>/dev/null || hostname -I | awk '{print $1}' || true)" && printf 'SERVER_IPV4=%s\n' "$PUBLIC_IP" > /opt/minecraft/agent.env
-  - cd /opt/minecraft && docker compose up -d
+  # Never without the block: the containers could read the secrets in the user data
+  - systemctl is-active --quiet mc-block-metadata.service && cd /opt/minecraft && docker compose up -d
   - shred -u /var/lib/cloud/instance/user-data.txt* /var/lib/cloud/instances/*/user-data.txt* 2>/dev/null || true
-  - systemctl daemon-reload
   - systemctl enable --now mc-idle-watchdog.timer
