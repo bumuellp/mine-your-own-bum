@@ -226,6 +226,7 @@ locals {
     watchdog_script        = file("${path.module}/files/scripts/idle-watchdog.sh")
     bootstrap_script       = file("${path.module}/files/scripts/bootstrap-volume.sh")
     prune_script           = file("${path.module}/files/scripts/prune-rclone-backups.sh")
+    block_metadata_service = file("${path.module}/files/systemd/mc-block-metadata.service")
     systemd_service        = file("${path.module}/files/systemd/mc-idle-watchdog.service")
     systemd_timer          = file("${path.module}/files/systemd/mc-idle-watchdog.timer")
   })
