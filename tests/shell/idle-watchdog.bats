@@ -200,3 +200,16 @@ EOF
     [ ! -f "$STATE_FILE" ]
     [ ! -f "$PENDING_STOP_FILE" ]
 }
+
+@test "idle-watchdog reads the player count from colored output" {
+    export IDLE_TIMEOUT_MINUTES="5"
+    export MOCK_RCON_OUT=$'\e[33mThere are \e[31m0\e[33m out of maximum \e[31m20\e[33m players online.\e[0m'
+    run "$WATCHDOG_SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$STATE_FILE")" = "1" ]
+
+    export MOCK_RCON_OUT=$'\e[33mThere are \e[31m2\e[33m out of maximum \e[31m20\e[33m players online.\e[0m'
+    run "$WATCHDOG_SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$STATE_FILE")" = "0" ]
+}
