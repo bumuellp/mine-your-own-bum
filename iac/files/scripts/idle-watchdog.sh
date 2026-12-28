@@ -87,7 +87,8 @@ if ! docker ps -q --filter "name=mc-server" | grep -q .; then
 fi
 
 # Query player count via RCON
-RCON_OUTPUT="$(docker exec mc-server rcon-cli list 2>/dev/null || true)"
+# Without colors: rcon-cli prints them as numbers (\e[33m), which would look like 33 players
+RCON_OUTPUT="$(docker exec mc-server rcon-cli list 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' || true)"
 if [ -z "$RCON_OUTPUT" ]; then
 	BOOT_TICKS=0
 	if [ -f "$BOOT_FAIL_FILE" ]; then
@@ -117,6 +118,7 @@ rm -f "$BOOT_FAIL_FILE"
 PLAYER_COUNT="$(echo "$RCON_OUTPUT" | grep -oP 'There are \K[0-9]+' || echo "$RCON_OUTPUT" | grep -oE '[0-9]+' | head -n 1 || echo "")"
 
 if [ -z "$PLAYER_COUNT" ]; then
+	log_console "WARN: No player count in the answer of the game, so an empty server is not stopped: ${RCON_OUTPUT:0:200}"
 	exit 0
 fi
 
