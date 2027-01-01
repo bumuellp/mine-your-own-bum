@@ -4,6 +4,11 @@ services:
     container_name: mc-server
     restart: unless-stopped
     stop_grace_period: 2m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     mem_limit: ${mc_mem_limit}
     ports:
       - "25565:25565"
@@ -25,6 +30,9 @@ services:
       RCON_PORT: "25575"
       RCON_PASSWORD: ${replace(jsonencode(rcon_password), "$", "$$")}
       STOP_SERVER_ANNOUNCE_DELAY: "15"
+      # The image kills the game after 60 s by default. Together with the announcement this
+      # has to fit into stop_grace_period
+      STOP_DURATION: "100"
 %{ if whitelist_enabled ~}
       ENABLE_WHITELIST: "true"
       ENFORCE_WHITELIST: "true"
