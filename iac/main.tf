@@ -120,6 +120,11 @@ locals {
 
 provider "hcloud" {
   token = local.hcloud_token
+
+  # By default, the pause between two checks doubles every time. A server that is ready right after
+  # a check would then wait a long time for the next one
+  poll_function = "constant"
+  poll_interval = "1s"
 }
 
 # 1. Persistent Storage (Retained across server destructions)
