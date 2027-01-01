@@ -11,6 +11,8 @@ if [ -z "${REPO_ROOT:-}" ]; then
 	source "${SCRIPT_DIR}/../lib/common.sh"
 	init_preflight
 fi
+# shellcheck source=../lib/golden-image.sh
+source "${REPO_ROOT}/scripts/lib/golden-image.sh"
 
 HCLOUD_TOKEN="$(get_secret "hcloud_token")"
 if [ -z "$HCLOUD_TOKEN" ] || [[ "$HCLOUD_TOKEN" == *"YOUR_"* ]]; then
@@ -32,6 +34,12 @@ else
 		LOCATION="$(get_setting "server" "location" || echo "fsn1")"
 		[ -n "$LOCATION" ] || LOCATION="fsn1"
 		USE_GOLDEN="$(get_setting "server" "use_golden_image" || echo "false")"
+		GOLDEN_HASH=""
+		if [ "$USE_GOLDEN" = "true" ] && ! GOLDEN_HASH="$(golden_image_value module.image.hash)"; then
+			echo -e "${RED}[✗] Hetzner Golden Image:${NC} Could not calculate the config hash."
+			ALL_OK=1
+			USE_GOLDEN="false"
+		fi
 
 		# Parse fallback server types from settings.yaml
 		FALLBACK_TYPES="$(get_setting_list "server" "fallback_server_types")"
@@ -63,14 +71,15 @@ else
 
 				CAND_ARCH="$(echo "$TYPE_RESP" | jq -r '.server_types[0].architecture // empty')"
 
-				# If golden image is enabled, verify a snapshot exists for this architecture before selecting
+				# If golden image is enabled, verify this architecture has a snapshot built from the current config
 				if [ "$USE_GOLDEN" = "true" ]; then
-					ARCH_QUERY=""
-					[ -n "$CAND_ARCH" ] && ARCH_QUERY="&architecture=${CAND_ARCH}"
-					HCLOUD_IMAGES_RESP="$(curl -s -H "Authorization: Bearer ${HCLOUD_TOKEN}" "https://api.hetzner.cloud/v1/images?type=snapshot&label_selector=role%3Dminecraft-golden-image${ARCH_QUERY}")"
-					GOLDEN_COUNT="$(echo "$HCLOUD_IMAGES_RESP" | jq '.images | length' 2>/dev/null || echo 0)"
-					if [ "$GOLDEN_COUNT" -le 0 ]; then
-						echo -e "${YELLOW}[!] Hetzner Server Sizing:${NC} Candidate '${candidate}' (${CAND_ARCH}) is available in '${LOCATION}', but no snapshot with 'role=minecraft-golden-image' (${CAND_ARCH}) exists. Skipping..."
+					if ! GOLDEN_ID="$(current_golden_image "$CAND_ARCH" "$GOLDEN_HASH")"; then
+						echo -e "${RED}[✗] Hetzner Golden Image:${NC} Could not list the snapshots (Hetzner API error)."
+						ALL_OK=1
+						continue
+					fi
+					if [ -z "$GOLDEN_ID" ]; then
+						echo -e "${YELLOW}[!] Hetzner Server Sizing:${NC} Candidate '${candidate}' (${CAND_ARCH}) is available in '${LOCATION}', but no golden image (${CAND_ARCH}) matches the current config. Skipping..."
 						continue
 					fi
 				fi
@@ -103,9 +112,9 @@ else
 				fi
 
 				if [ "$CHOSEN_IMAGE" = "docker-ce" ]; then
-					echo -e "${BLUE}[i] Hetzner Golden Image:${NC} No active snapshot found. Gracefully falling back to base 'docker-ce' image (containers will pull on boot)."
+					echo -e "${BLUE}[i] Hetzner Golden Image:${NC} No snapshot matches the current config. Gracefully falling back to base 'docker-ce' image (containers will pull on boot)."
 				elif [ "$USE_GOLDEN" = "true" ]; then
-					echo -e "${GREEN}[✓] Hetzner Golden Image:${NC} Active snapshot with 'role=minecraft-golden-image' (${CHOSEN_ARCH}) verified."
+					echo -e "${GREEN}[✓] Hetzner Golden Image:${NC} Snapshot for the current config (${CHOSEN_ARCH}) verified."
 				fi
 
 				if [ -n "${GITHUB_ENV:-}" ]; then

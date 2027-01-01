@@ -106,8 +106,13 @@ data "hcloud_server_type" "server" {
   name = local.server_type
 }
 
+module "golden_image" {
+  source = "../golden-image"
+}
+
 data "hcloud_images" "golden" {
-  with_selector     = "role=minecraft-golden-image"
+  with_selector     = "role=minecraft-golden-image,config_hash=${module.golden_image.hash}"
+  with_status       = ["available"]
   with_architecture = [data.hcloud_server_type.server.architecture]
   most_recent       = true
 }

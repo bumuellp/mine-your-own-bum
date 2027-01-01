@@ -92,10 +92,14 @@ server:
 The server boots from a pre-cached Hetzner Cloud snapshot instead of downloading Docker containers and packages on every boot. This reduces cold boot time by **~45 seconds**.
 
 ### Baking a Golden Image
-1. Navigate to **Actions > Build Golden Machine Image > Run workflow**.
-2. A matrix of temporary ARM64 (`cax11`) and x86_64 (`cpx12`) builder VMs is booted in Hetzner Cloud (evaluating `packer.fallback_locations` automatically if a datacenter has temporary stock limits).
-3. Packer installs Docker, pulls required architecture-native container images (`itzg/minecraft-server`, `itzg/mc-backup`, `cloudflare/cloudflared`, `ghcr.io/bumuellp/mc-agent`), pre-configures console keyboard layouts, and saves snapshots labeled `role=minecraft-golden-image` for both `arm` and `x86`.
-4. **Automated Snapshot Rotation**: The workflow automatically rotates old snapshots per architecture, retaining only the latest ARM64 and x86_64 golden images so waterfall server placement (`cax21` $\rightarrow$ `cx33` $\rightarrow$ `cax31` $\rightarrow$ `cpx32`) always has a matching snapshot ready.
+Each image carries a hash of what it was built from: every file in `packer/`, all `containers` and `server.keyboard_layout`. The [`golden-image/`](../golden-image/main.tf) module defines this in one place and calculates the hash with [`packer-image-hash`](https://github.com/bumuellp/tofu-bum/tree/main/modules/packer-image-hash) from `tofu-bum`: Packer gets its image settings only from there, so whatever reaches the image is part of the hash. New containers are picked up automatically; add other new image settings to the module. Pull requests that change these files are checked with `packer validate`. The server start only uses images whose hash (label `config_hash`) matches the current config, so an outdated image is never booted. Without a matching image it tries the next server type, then falls back to `docker-ce`.
+
+Pushes to `main` that touch the config or the Packer files, and a weekly run, build only the architectures without a matching image. With `server.use_golden_image: false` they build nothing, only a manual run does. The hash doesn't cover updates of the `docker-ce` base image or system packages; use **rebuild_all** for those. To start a build yourself, for example after a Hetzner stockout:
+
+1. Navigate to **Actions > Build Golden Machine Image > Run workflow**. Tick **rebuild_all** to also rebuild images that are up to date. Runs on other branches never delete images.
+2. A temporary builder VM per architecture (`packer.arm_builder` and `packer.x86_builder`) is booted in Hetzner Cloud (evaluating `packer.fallback_locations` automatically if a datacenter has temporary stock limits).
+3. Packer installs Docker, pulls all images listed under `containers` in `config/settings.yaml`, pre-configures console keyboard layouts, and saves snapshots labeled `role=minecraft-golden-image` for both `arm` and `x86`.
+4. **Automated Snapshot Rotation**: Once an architecture has an image for the current config, the workflow deletes its other snapshots, retaining only the latest ARM64 and x86_64 golden images so waterfall server placement (`cax21` $\rightarrow$ `cx33` $\rightarrow$ `cax31` $\rightarrow$ `cpx32`) always has a matching snapshot ready. A failed build deletes nothing.
 
 ---
 

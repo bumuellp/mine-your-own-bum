@@ -3,13 +3,24 @@ name: Build Golden Machine Image
 
 'on':
   workflow_dispatch:
+    inputs:
+      rebuild_all:
+        description: 'Also rebuild images that are up to date (newer system packages).'
+        type: boolean
+        default: false
+  schedule:
+    # Weekly: builds images that are missing after a Hetzner stockout
+    - cron: '23 5 * * 1'
   push:
     branches:
       - main
     paths:
       - 'packer/**'
+      - 'golden-image/**'
       - 'config/settings.yaml'
       - 'config/settings.example.yaml'
+      - 'scripts/lib/golden-image.sh'
+      - '.github/scripts/*golden-image*.sh'
       - '.github/workflows/packer-build.yml'
 
 permissions:
@@ -20,39 +31,99 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    name: Check for Outdated Images
+    if: github.repository != 'bumuellp/mine-your-own-bum'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      architectures: ${{ steps.check.outputs.architectures || '[]' }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }} # the latest commit, also when an old run is repeated
+
+      - name: Parse Settings
+        id: cfg
+        uses: bumuellp/lights-camera-bum-action/parse-config@5ae9a610d5bd2019b9bbab56144cee600649c115 # v1.24.0
+        with:
+          file: config/settings.yaml
+          fallback-file: config/settings.example.yaml
+          keys: |
+            server.use_golden_image
+
+      # Building costs money, so only a manual run builds images that no server would use
+      - name: Skip Unused Images
+        id: wanted
+        env:
+          WANTED: ${{ github.event_name == 'workflow_dispatch' || fromJSON(steps.cfg.outputs.json)['server.use_golden_image'] == 'true' }}
+        run: |
+          echo "result=${WANTED}" >>"$GITHUB_OUTPUT"
+          [ "$WANTED" = "true" ] || echo "server.use_golden_image is off, building nothing"
+
+      - name: Decrypt Secrets
+        id: sec
+        if: steps.wanted.outputs.result == 'true'
+        uses: bumuellp/lights-camera-bum-action/decrypt-sops@5ae9a610d5bd2019b9bbab56144cee600649c115 # v1.24.0
+        with:
+          age-key: ${{ secrets.SOPS_AGE_KEY }}
+          file: config/secrets.enc.yaml
+          keys: |
+            hcloud_token
+
+      - name: Setup OpenTofu
+        if: steps.wanted.outputs.result == 'true'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version_file: .tofu-version
+          tofu_wrapper: false # it swallows stdin, which scripts/lib/golden-image.sh needs
+
+      - name: Compare Images with Config
+        id: check
+        if: steps.wanted.outputs.result == 'true'
+        env:
+          HCLOUD_TOKEN: ${{ fromJSON(steps.sec.outputs.json).hcloud_token }}
+          FORCE: ${{ inputs.rebuild_all || false }}
+        run: .github/scripts/golden-images-to-build.sh
+
+      # Also runs after a build. Here it catches up on a cleanup that failed.
+      - name: Delete Outdated Images
+        if: github.ref == 'refs/heads/main' && steps.wanted.outputs.result == 'true'
+        env:
+          HCLOUD_TOKEN: ${{ fromJSON(steps.sec.outputs.json).hcloud_token }}
+        run: .github/scripts/delete-outdated-golden-images.sh arm x86
+
   build:
     name: Build & Rotate Golden Image (${{ matrix.arch }})
-    if: github.repository != 'bumuellp/mine-your-own-bum'
+    needs: check
+    if: needs.check.outputs.architectures != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        arch: [arm, x86]
+        arch: ${{ fromJSON(needs.check.outputs.architectures) }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }} # the latest commit, also when an old run is repeated
 
-      - name: Parse Settings
+      - name: Parse Builder Settings
         id: cfg
-        uses: bumuellp/lights-camera-bum-action/parse-config@af1db412bbcb09afb8113dac65eaadeafa85f6c9 # v1.16.0
+        uses: bumuellp/lights-camera-bum-action/parse-config@5ae9a610d5bd2019b9bbab56144cee600649c115 # v1.24.0
         with:
           file: config/settings.yaml
           fallback-file: config/settings.example.yaml
           keys: |
-            server.location
-            server.keyboard_layout
-            containers.minecraft_server
-            containers.backup
-            containers.mc_agent
-            containers.cloudflared
             packer.arm_builder
             packer.x86_builder
             packer.fallback_locations
 
       - name: Decrypt Secrets
         id: sec
-        uses: bumuellp/lights-camera-bum-action/decrypt-sops@af1db412bbcb09afb8113dac65eaadeafa85f6c9 # v1.16.0
+        uses: bumuellp/lights-camera-bum-action/decrypt-sops@5ae9a610d5bd2019b9bbab56144cee600649c115 # v1.24.0
         with:
           age-key: ${{ secrets.SOPS_AGE_KEY }}
           file: config/secrets.enc.yaml
@@ -62,7 +133,7 @@ jobs:
       - name: Setup Packer
         uses: hashicorp/setup-packer@ce93c3c08a6c2ff2275bf4b54ff0d9a75f6c9789 # v3.4.0
         with:
-          version: 'v1.16.2'
+          version: 'v1.16.3'
 
       - name: Cache Packer Plugins
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -77,7 +148,7 @@ jobs:
 
       - name: Resolve Available Builder Location
         id: placement
-        uses: bumuellp/lights-camera-bum-action/resolve-hcloud-placement@af1db412bbcb09afb8113dac65eaadeafa85f6c9 # v1.16.0
+        uses: bumuellp/lights-camera-bum-action/resolve-hcloud-placement@5ae9a610d5bd2019b9bbab56144cee600649c115 # v1.24.0
         with:
           token: ${{ fromJSON(steps.sec.outputs.json).hcloud_token }}
           server-types: >-
@@ -87,31 +158,33 @@ jobs:
           locations: ${{ toJSON(fromJSON(steps.cfg.outputs.json)['packer.fallback_locations']) || '["fsn1", "nbg1", "hel1"]' }}
           strategy: 'type-price-first'
 
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version_file: .tofu-version
+          tofu_wrapper: false # it swallows stdin, which scripts/lib/golden-image.sh needs
+
+      - name: Write Image Settings
+        run: |
+          source scripts/lib/golden-image.sh
+          golden_image_value 'jsonencode(module.image.packer_variables)' >"${RUNNER_TEMP}/golden-image.pkrvars.json"
+          cat "${RUNNER_TEMP}/golden-image.pkrvars.json"
+        env:
+          REPO_ROOT: ${{ github.workspace }}
+
+      # Only values that don't affect the image contents belong here. Everything
+      # else goes into the golden-image/ module, or outdated images look current.
       - name: Build Golden Image
         env:
           PKR_VAR_hcloud_token: ${{ fromJSON(steps.sec.outputs.json).hcloud_token }}
           PKR_VAR_location: ${{ steps.placement.outputs.location }}
           PKR_VAR_architecture: ${{ matrix.arch }}
           PKR_VAR_server_type: ${{ steps.placement.outputs.server-type }}
-          PKR_VAR_keyboard_layout: ${{ fromJSON(steps.cfg.outputs.json)['server.keyboard_layout'] || 'de' }}
-          PKR_VAR_minecraft_image: ${{ fromJSON(steps.cfg.outputs.json)['containers.minecraft_server'] }}
-          PKR_VAR_backup_image: ${{ fromJSON(steps.cfg.outputs.json)['containers.backup'] }}
-          PKR_VAR_mc_agent_image: ${{ fromJSON(steps.cfg.outputs.json)['containers.mc_agent'] || '' }}
-          PKR_VAR_cloudflared_image: ${{ fromJSON(steps.cfg.outputs.json)['containers.cloudflared'] || '' }}
         run: |
-          packer build -color=false packer/minecraft.pkr.hcl
+          packer build -color=false -var-file="${RUNNER_TEMP}/golden-image.pkrvars.json" packer/minecraft.pkr.hcl
 
-      - name: Rotate Old Snapshots
-        uses: bumuellp/lights-camera-bum-action/rotate-hcloud-snapshots@af1db412bbcb09afb8113dac65eaadeafa85f6c9 # v1.16.0
-        with:
-          token: ${{ fromJSON(steps.sec.outputs.json).hcloud_token }}
-          label-selector: 'role=minecraft-golden-image,architecture=${{ matrix.arch }}'
-          keep: '1'
-
-      - name: Delete Stale Snapshots on Build Failure
-        if: failure()
-        uses: bumuellp/lights-camera-bum-action/rotate-hcloud-snapshots@af1db412bbcb09afb8113dac65eaadeafa85f6c9 # v1.16.0
-        with:
-          token: ${{ fromJSON(steps.sec.outputs.json).hcloud_token }}
-          label-selector: 'role=minecraft-golden-image,architecture=${{ matrix.arch }}'
-          keep: '0'
+      - name: Delete Outdated Images
+        if: github.ref == 'refs/heads/main'
+        env:
+          HCLOUD_TOKEN: ${{ fromJSON(steps.sec.outputs.json).hcloud_token }}
+        run: .github/scripts/delete-outdated-golden-images.sh "${{ matrix.arch }}"
