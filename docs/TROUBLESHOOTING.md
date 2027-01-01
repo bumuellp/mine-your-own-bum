@@ -97,8 +97,8 @@ Hetzner Cloud provides two distinct CPU architectures:
 
 To protect against temporary Hetzner ARM stockouts, startup preflight (`resolve-hcloud-placement`) automatically evaluates `server.server_type` followed by `server.fallback_server_types` (default: `cax21` $\rightarrow$ `cx33` $\rightarrow$ `cax31` $\rightarrow$ `cpx32`) against live datacenter availability:
 1. **Multi-Arch Packer Snapshots**: `.github/workflows/packer-build.yml` builds **both** an ARM64 snapshot (on `packer.arm_builder`, default `cax11`) and an x86_64 snapshot (on `packer.x86_builder`, default `cpx12`).
-2. **Automatic Architecture Matching**: In `iac/main.tf`, `data "hcloud_images" "golden"` filters snapshots by `with_architecture = [data.hcloud_server_type.server.architecture]`.
-3. **Safe Fallback to `docker-ce`**: If `server.use_golden_image: true` is enabled but no golden snapshot exists yet for the selected architecture, OpenTofu automatically falls back to Hetzner's official `"docker-ce"` base image and pulls container images on boot instead of failing or booting the wrong architecture.
+2. **Automatic Architecture Matching**: In `iac/main.tf`, `data "hcloud_images" "golden"` filters snapshots by `with_architecture = [data.hcloud_server_type.server.architecture]` and by the hash of the current config (label `config_hash`), so outdated images are ignored.
+3. **Safe Fallback to `docker-ce`**: If `server.use_golden_image: true` is enabled but no golden snapshot matches the current config and the selected architecture, OpenTofu automatically falls back to Hetzner's official `"docker-ce"` base image and pulls container images on boot instead of failing or booting the wrong architecture.
 
 ---
 

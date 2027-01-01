@@ -1,0 +1,51 @@
+---
+name: Validate Packer Template
+
+'on':
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'packer/**'
+      - 'golden-image/**'
+      - 'scripts/lib/golden-image.sh'
+      - '.github/workflows/packer-validate.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packer-validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate with Current Settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      REPO_ROOT: ${{ github.workspace }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version_file: .tofu-version
+          tofu_wrapper: false # it swallows stdin, which scripts/lib/golden-image.sh needs
+
+      - name: Write Image Settings
+        run: |
+          source scripts/lib/golden-image.sh
+          golden_image_value 'jsonencode(module.image.packer_variables)' >"${RUNNER_TEMP}/golden-image.pkrvars.json"
+          cat "${RUNNER_TEMP}/golden-image.pkrvars.json"
+
+      # Same values as in the image build, but with a fake token: this never contacts Hetzner
+      - name: Validate Template
+        uses: bumuellp/lights-camera-bum-action/packer-validate@5ae9a610d5bd2019b9bbab56144cee600649c115 # v1.24.0
+        env:
+          PKR_VAR_hcloud_token: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx # only checked for its length
+        with:
+          template: packer/minecraft.pkr.hcl
+          var-file: ${{ runner.temp }}/golden-image.pkrvars.json

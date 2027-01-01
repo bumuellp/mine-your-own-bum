@@ -11,6 +11,7 @@ create the machine and delete it again, and an optional Discord bot starts and s
 | `config/`                  | `settings.yaml` and the encrypted `secrets.enc.yaml`            |
 | `iac/`                     | OpenTofu configuration, cloud-init, and scripts for the machine |
 | `packer/`                  | Golden image                                                    |
+| `golden-image/`            | What goes into the golden image, and its hash                   |
 | `scripts/`                 | Checks before a start (`preflight.d/`) and helpers              |
 | `.github/`                 | Workflows for start, stop and images, with their scripts        |
 | `integrations/discord-bot` | Discord bot, Rust on Cloudflare Workers                         |

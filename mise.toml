@@ -1,0 +1,3 @@
+# Tools for the pre-commit hooks in CI, installed by the shared pre-commit action
+[tools]
+opentofu = "{{ read_file(path=config_root ~ '/.tofu-version') | trim }}"
