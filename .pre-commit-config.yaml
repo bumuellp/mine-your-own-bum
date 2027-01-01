@@ -10,12 +10,13 @@ repos:
         args: [--fix=lf]
 
   - repo: https://github.com/bumuellp/cabumtain-hook
-    rev: 6a1738984535a3507326440674a42cf6d7bc18ce  # v1.10.2
+    rev: 236baa0c99cdc83b8a163a45e81fee90f115dac8  # v1.13.0
     hooks:
       - id: commit-msg
       - id: secret-scan
       - id: shell-lint
       - id: shell-tests
+      - id: systemd-lint
       - id: yaml-xml-lint
       - id: trivy-config
       - id: trivy-fs
