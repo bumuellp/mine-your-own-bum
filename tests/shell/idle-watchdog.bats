@@ -201,6 +201,21 @@ EOF
     [ ! -f "$PENDING_STOP_FILE" ]
 }
 
+@test "idle-watchdog gives up on a game that accepts RCON but never answers" {
+    cat <<'EOF' >"${MOCK_BIN}/docker"
+#!/usr/bin/env bash
+[ "$1" = "ps" ] && echo "abc12345"
+[ "$1" = "exec" ] && exec /bin/sleep 30
+exit 0
+EOF
+    chmod +x "${MOCK_BIN}/docker"
+    local start=$SECONDS
+    RCON_TIMEOUT_SECONDS=1 run "$WATCHDOG_SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$((SECONDS - start))" -lt 10 ]
+    [ "$(cat "$BOOT_FAIL_FILE")" = "1" ]
+}
+
 @test "idle-watchdog reads the player count from colored output" {
     export IDLE_TIMEOUT_MINUTES="5"
     export MOCK_RCON_OUT=$'\e[33mThere are \e[31m0\e[33m out of maximum \e[31m20\e[33m players online.\e[0m'

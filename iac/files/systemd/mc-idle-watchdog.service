@@ -4,5 +4,7 @@ After=docker.service
 
 [Service]
 Type=oneshot
+# systemd has no limit here by default, and the timer never starts a second run
+TimeoutStartSec=1h
 EnvironmentFile=/etc/default/minecraft-watchdog
 ExecStart=/usr/local/bin/idle-watchdog.sh

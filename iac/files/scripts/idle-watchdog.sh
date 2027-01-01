@@ -26,6 +26,7 @@ STATE_FILE="${STATE_FILE:-/var/run/mc-idle-counter}"
 PENDING_STOP_FILE="${PENDING_STOP_FILE:-/var/run/mc-idle-stopping}"
 BOOT_FAIL_FILE="${BOOT_FAIL_FILE:-/var/run/mc-boot-fail-counter}"
 BOOT_TIMEOUT_MINUTES="${BOOT_TIMEOUT_MINUTES:-15}"
+RCON_TIMEOUT_SECONDS="${RCON_TIMEOUT_SECONDS:-20}"
 
 if [ "$ALWAYS_ON" = "true" ]; then
 	exit 0
@@ -87,8 +88,9 @@ if ! docker ps -q --filter "name=mc-server" | grep -q .; then
 fi
 
 # Query player count via RCON
+# With a time limit: a game that accepts the connection but hangs would block the watchdog forever
 # Without colors: rcon-cli prints them as numbers (\e[33m), which would look like 33 players
-RCON_OUTPUT="$(docker exec mc-server rcon-cli list 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' || true)"
+RCON_OUTPUT="$(timeout "$RCON_TIMEOUT_SECONDS" docker exec mc-server rcon-cli list 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' || true)"
 if [ -z "$RCON_OUTPUT" ]; then
 	BOOT_TICKS=0
 	if [ -f "$BOOT_FAIL_FILE" ]; then
@@ -141,7 +143,7 @@ if [ "$CURRENT_TICKS" -ge "$IDLE_TIMEOUT_MINUTES" ]; then
 	touch "$PENDING_STOP_FILE"
 
 	# 1. Broadcast warning
-	docker exec mc-server rcon-cli say "Server idle for ${IDLE_TIMEOUT_MINUTES} minutes. Stopping..." || true
+	timeout "$RCON_TIMEOUT_SECONDS" docker exec mc-server rcon-cli say "Server idle for ${IDLE_TIMEOUT_MINUTES} minutes. Stopping..." || true
 	sleep 5
 
 	# 2. Trigger session-end backup via mc-backup while server and RCON are active
